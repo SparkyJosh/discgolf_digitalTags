@@ -79,6 +79,11 @@ run your own league.
 4. Enter the code and your name at [visaliadiscgolf.com/start](https://visaliadiscgolf.com/start).
    Once an organizer approves it, your tag appears.
 
+**No tag firmware, or a radio without a screen?** Use the stock MeshCore app: send an advert, then
+DM **DiscGolfListener** the text `DG HELLO`. The code comes back as a DM in the app. Typing `/start`
+in `#visaliadiscgolf` gets these instructions as a channel reply (the code itself is only ever sent
+by DM).
+
 Flashing over an existing MeshCore install keeps the radio's name, keys and contacts as long as you
 **don't erase** the device.
 
