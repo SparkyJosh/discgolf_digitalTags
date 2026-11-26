@@ -1,0 +1,107 @@
+# Disc Golf Digital Tags (v1)
+
+Digital disc golf **tags** over [MeshCore](https://github.com/meshcore-dev/MeshCore) LoRa radios.
+
+A tag league works like this: every player holds a numbered tag, and the number is their rank. Beat
+the holder of a lower tag in person and you take their number. This project puts that tag on a
+MeshCore radio's screen, keeps it up to date over the mesh, and lets players claim and confirm
+challenges from the radio itself. No phone signal or internet is needed at the course.
+
+It runs in Visalia, California, on the local mesh, with
+[visaliadiscgolf.com](https://visaliadiscgolf.com) as the league website.
+
+**Flash a radio from your browser:** https://sparkyjosh.github.io/discgolf_digitalTags/
+
+## What the radio shows
+
+The firmware is the normal MeshCore Bluetooth companion (it still works with the MeshCore app), plus
+a **tag page**:
+
+- your tag number, large
+- your place on each course layout this month (e.g. `Plaza L 3/11`)
+- the next league event
+- the 6-digit code for linking a new radio
+- challenge prompts: "Joe claims #7, hold button = YES"
+
+Page 1 is the Bluetooth pairing PIN, page 2 is the tag page. Click the button to change page; hold
+it on the tag page to refresh (or to send `DG HELLO` on a radio that is not linked yet).
+
+## Supported radios
+
+| Radio | PlatformIO env | Status |
+| --- | --- | --- |
+| Heltec WiFi LoRa 32 V2 | `Heltec_v2_tag_radio_ble` | Tested |
+| Heltec Wireless Tracker V1.1 | `Heltec_Wireless_Tracker_tag_radio_ble` | Tested |
+| Heltec Wireless Tracker V2 | `heltec_tracker_v2_tag_radio_ble` | Builds, untested |
+| LilyGO T-Echo, RAK4631, Pico + Waveshare LoRa | | Planned |
+
+Builds use the US mesh preset used around Visalia: **910.525 MHz, BW 62.5 kHz, SF 7**, Bluetooth
+PIN `123456`. Change `LORA_FREQ`, `LORA_BW`, `LORA_SF` and `TAG_LISTENER_KEY` in the patch to run your
+own league.
+
+## How it fits together
+
+```
+ tag radio  --DM-->  league listener (MeshCore companion on a Raspberry Pi)  -->  league database + website
+            <--DM--
+ everyone   --#visaliadiscgolf channel-->  scores and chat
+```
+
+- The **listener** is a MeshCore companion radio connected to a Pi running the league software
+  (`server/`). Tag radios talk to it with short direct messages; see [PROTOCOL.md](PROTOCOL.md).
+- Every message waits for a MeshCore ACK, with retries, so missed updates catch up at the next
+  check-in.
+- A radio speaks for a player only through its **public key**, never its display name. New radios are
+  linked with a one-time code and then **approved by an organizer**; nothing is automatic.
+- Tag changes from challenges are confirmed by **both** players' radios, or by an organizer.
+- Players who miss a set number of events can be moved down; an organizer reviews each drop.
+
+## Joining (players)
+
+1. Flash a supported radio from the [web flasher](https://sparkyjosh.github.io/discgolf_digitalTags/),
+   or drop it off with an organizer to be flashed.
+2. Pair it in the MeshCore app and join the hashtag channel `#visaliadiscgolf`.
+3. On the tag page, hold the button. The radio receives a 6-digit code.
+4. Enter the code and your name at [visaliadiscgolf.com/start](https://visaliadiscgolf.com/start).
+   Once an organizer approves it, your tag appears.
+
+Flashing over an existing MeshCore install keeps the radio's name, keys and contacts as long as you
+**don't erase** the device.
+
+## Building the firmware
+
+Needs git and [PlatformIO](https://platformio.org/).
+
+```bash
+./firmware/build.sh                          # all supported boards
+./firmware/build.sh Heltec_v2_tag_radio_ble  # one board
+```
+
+The script clones MeshCore at the tested commit (`75b04ef`), applies
+`firmware/meshcore-tag-radio.patch` and builds. Binaries land in `build/<env>/`. To flash over USB
+from that MeshCore checkout:
+
+```bash
+cd build/MeshCore && pio run -e Heltec_v2_tag_radio_ble -t upload
+```
+
+GitHub Actions builds every push; pushing a version tag (`git tag v1.0.1 && git push --tags`)
+publishes a release with the binaries attached.
+
+## Repository layout
+
+| Path | What |
+| --- | --- |
+| `firmware/meshcore-tag-radio.patch` | Patch on MeshCore: `TagRadio.h` (new), tag page in `ui-new/UITask.cpp`, board envs |
+| `firmware/build.sh` | Clone, patch, build |
+| `docs/` | Web flasher (GitHub Pages) and prebuilt v1 binaries |
+| `server/` | League side: tags, layouts, events, radio messaging and admin/public pages (Python) |
+| `PROTOCOL.md` | The radio message format |
+
+## Credits
+
+Written by [SparkyJosh](https://github.com/SparkyJosh) with help from Claude, Anthropic's AI
+assistant, which wrote much of the code alongside him. Built on
+[MeshCore](https://github.com/meshcore-dev/MeshCore).
+
+MIT licensed; see [LICENSE](LICENSE).

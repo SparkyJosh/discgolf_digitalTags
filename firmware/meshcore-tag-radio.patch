@@ -1,0 +1,448 @@
+diff -ruN a/examples/companion_radio/TagRadio.h b/examples/companion_radio/TagRadio.h
+--- a/examples/companion_radio/TagRadio.h	1969-12-31 16:00:00.000000000 -0800
++++ b/examples/companion_radio/TagRadio.h	2026-11-26 11:44:54.663706768 -0800
+@@ -0,0 +1,198 @@
++#pragma once
++// Disc golf tag radio: shows the player's tag number, layout placements and the
++// next event, received from the league's listener node as direct messages.
++// Built into the companion firmware only when TAG_RADIO is defined, so the
++// MeshCore app, identity, contacts and channels all keep working as normal.
++//
++// Listener -> radio (DMs):  DG1;V=12;T=7;E=12-06 Tag night;R=Plaza L:3/11,Mooney:1/8
++//                           DG CONFIRM 7 Joe     DG CODE 123456 ...    DG OK ... / DG ERR ... / DG NO ...
++// Radio -> listener (DMs):  DG RANK (check-in)   DG HELLO (get a link code)   DG YES 7
++
++#ifdef TAG_RADIO
++
++#include <Arduino.h>
++#include <helpers/ContactInfo.h>
++#include <helpers/AdvertDataHelpers.h>
++
++#ifndef TAG_LISTENER_KEY
++  #error "TAG_LISTENER_KEY (64 hex chars) must be set for TAG_RADIO builds"
++#endif
++#ifndef TAG_LISTENER_NAME
++  #define TAG_LISTENER_NAME "DiscGolfListener"
++#endif
++#ifndef TAG_CHECKIN_FIRST_MS
++  #define TAG_CHECKIN_FIRST_MS   45000UL           // first check-in after boot
++#endif
++#ifndef TAG_CHECKIN_EVERY_MS
++  #define TAG_CHECKIN_EVERY_MS   (6UL * 3600UL * 1000UL)
++#endif
++#define TAG_MAX_PLACES 4
++
++struct TagState {
++  bool have_numbers = false;
++  char tag[8] = "-";
++  char event[26] = "";
++  char places[TAG_MAX_PLACES][24] = {};
++  uint8_t nplaces = 0;
++  char code[8] = "";                 // link code waiting to be entered online
++  bool confirm = false;              // someone claims our tag
++  int confirm_tag = 0;
++  char confirm_from[22] = "";
++  char status[24] = "Hold button: refresh";
++  unsigned long updated_ms = 0;
++};
++
++class TagRadio {
++  uint8_t _pub[PUB_KEY_SIZE];
++  TagState _st;
++  bool _auto_hello_sent = false;
++  bool _adverted = false;
++  unsigned long _next_checkin = TAG_CHECKIN_FIRST_MS;
++
++  static void copyField(char* dest, size_t size, const char* src, size_t len) {
++    size_t n = len < size - 1 ? len : size - 1;
++    memcpy(dest, src, n);
++    dest[n] = 0;
++  }
++
++  void parseNumbers(const char* text) {
++    // DG1;V=12;T=7;E=12-06 Tag night;R=a:1/2,b:3/4
++    TagState fresh;
++    fresh.have_numbers = true;
++    const char* p = text + 4;
++    while (*p) {
++      const char* end = strchr(p, ';');
++      size_t len = end ? (size_t)(end - p) : strlen(p);
++      if (len > 2 && p[1] == '=') {
++        const char* v = p + 2;
++        size_t vl = len - 2;
++        if (p[0] == 'T') copyField(fresh.tag, sizeof(fresh.tag), v, vl);
++        else if (p[0] == 'E') copyField(fresh.event, sizeof(fresh.event), v, vl);
++        else if (p[0] == 'R') {
++          const char* q = v;
++          const char* qend = v + vl;
++          while (q < qend && fresh.nplaces < TAG_MAX_PLACES) {
++            const char* comma = (const char*) memchr(q, ',', qend - q);
++            size_t il = comma ? (size_t)(comma - q) : (size_t)(qend - q);
++            copyField(fresh.places[fresh.nplaces++], sizeof(fresh.places[0]), q, il);
++            q = comma ? comma + 1 : qend;
++          }
++        }
++      }
++      p = end ? end + 1 : p + len;
++    }
++    fresh.updated_ms = millis();
++    strcpy(fresh.status, "Updated");
++    _st = fresh;   // a numbers message clears any old code or claim prompt
++  }
++
++public:
++  void begin() {
++    mesh::Utils::fromHex(_pub, PUB_KEY_SIZE, TAG_LISTENER_KEY);
++  }
++
++  const TagState& state() const { return _st; }
++
++  bool isListener(const ContactInfo& c) const {
++    return memcmp(c.id.pub_key, _pub, PUB_KEY_SIZE) == 0;
++  }
++
++  // Returns true if this was a tag message (the caller then skips the normal preview).
++  bool handleText(const ContactInfo& from, const char* text) {
++    if (!isListener(from) || strncmp(text, "DG", 2) != 0) return false;
++    if (strncmp(text, "DG1;", 4) == 0) {
++      parseNumbers(text);
++    } else if (strncmp(text, "DG CONFIRM ", 11) == 0) {
++      _st.confirm = true;
++      _st.confirm_tag = atoi(text + 11);
++      const char* name = strchr(text + 11, ' ');
++      copyField(_st.confirm_from, sizeof(_st.confirm_from), name ? name + 1 : "Someone", 21);
++    } else if (strncmp(text, "DG CODE ", 8) == 0) {
++      copyField(_st.code, sizeof(_st.code), text + 8, 6);
++    } else if (strncmp(text, "DG ERR radio not linked", 23) == 0) {
++      clearNumbers();                    // the league no longer knows this radio
++      if (!_auto_hello_sent) {           // first boot of a new radio: ask for a code
++        _auto_hello_sent = true;
++        send("DG HELLO");
++      }
++      strcpy(_st.status, "Not linked yet");
++    } else if (strncmp(text, "DG OFF", 6) == 0) {
++      clearNumbers();                    // organizer removed this radio
++      _st.code[0] = 0;
++      _auto_hello_sent = true;           // long press now asks for a new code
++      strcpy(_st.status, "Removed: hold=HELLO");
++    } else {
++      // DG OK ... / DG ERR ... / DG NO ...: show the start of it
++      copyField(_st.status, sizeof(_st.status), text + 3, strlen(text + 3));
++      if (strncmp(text, "DG OK welcome", 13) == 0) _st.code[0] = 0;
++    }
++    return true;
++  }
++
++  void clearNumbers() {
++    _st.have_numbers = false;
++    strcpy(_st.tag, "-");
++    _st.event[0] = 0;
++    _st.nplaces = 0;
++    _st.confirm = false;
++  }
++
++  ContactInfo* listenerContact() {
++    ContactInfo* c = the_mesh.lookupContactByPubKey(_pub, PUB_KEY_SIZE);
++    if (c) return c;
++    ContactInfo fresh;
++    memset(&fresh, 0, sizeof(fresh));
++    fresh.id = mesh::Identity(_pub);
++    strncpy(fresh.name, TAG_LISTENER_NAME, sizeof(fresh.name) - 1);
++    fresh.type = ADV_TYPE_CHAT;
++    fresh.out_path_len = OUT_PATH_UNKNOWN;
++    fresh.lastmod = rtc_clock.getCurrentTime();
++    if (!the_mesh.addContact(fresh)) return NULL;
++    return the_mesh.lookupContactByPubKey(_pub, PUB_KEY_SIZE);
++  }
++
++  bool send(const char* text) {
++    ContactInfo* c = listenerContact();
++    if (c == NULL) {
++      strcpy(_st.status, "Contacts full");
++      return false;
++    }
++    uint32_t ack = 0, timeout = 0;
++    int result = the_mesh.sendMessage(*c, rtc_clock.getCurrentTimeUnique(), 0, text, ack, timeout);
++    strcpy(_st.status, result == MSG_SEND_FAILED ? "Send failed" : "Asking...");
++    return result != MSG_SEND_FAILED;
++  }
++
++  // Long press on the tag page.
++  void buttonAction() {
++    if (_st.confirm) {
++      char msg[20];
++      snprintf(msg, sizeof(msg), "DG YES %d", _st.confirm_tag);
++      if (send(msg)) _st.confirm = false;
++    } else if (!_st.have_numbers && _st.code[0] == 0 && _auto_hello_sent) {
++      send("DG HELLO");
++    } else {
++      send("DG RANK");
++    }
++  }
++
++  // Called from the UI loop: check in at boot and every few hours. A flood advert
++  // goes out first so the listener knows this radio (it cannot read a DM from a
++  // radio it has never heard).
++  void loop() {
++    if (!_adverted && millis() >= TAG_CHECKIN_FIRST_MS - 15000UL) {
++      _adverted = true;
++      NodePrefs* prefs = the_mesh.getNodePrefs();
++      mesh::Packet* pkt = the_mesh.createSelfAdvert(prefs->node_name);
++      if (pkt) the_mesh.sendFlood(pkt);
++    }
++    if (millis() >= _next_checkin) {
++      _next_checkin = millis() + TAG_CHECKIN_EVERY_MS;
++      send("DG RANK");
++    }
++  }
++};
++
++extern TagRadio tag_radio;
++
++#endif
+diff -ruN a/examples/companion_radio/ui-new/UITask.cpp b/examples/companion_radio/ui-new/UITask.cpp
+--- a/examples/companion_radio/ui-new/UITask.cpp	2026-11-26 11:44:54.650577690 -0800
++++ b/examples/companion_radio/ui-new/UITask.cpp	2026-11-26 11:44:54.661461397 -0800
+@@ -2,6 +2,10 @@
+ #include <helpers/TxtDataHelpers.h>
+ #include "../MyMesh.h"
+ #include "target.h"
++#include "../TagRadio.h"
++#ifdef TAG_RADIO
++TagRadio tag_radio;
++#endif
+ #include <time.h>
+ #ifdef ENABLE_WIFI_INTERFACE
+   #include <WiFi.h>
+@@ -89,6 +93,9 @@
+ class HomeScreen : public UIScreen {
+   enum HomePage {
+     FIRST,
++#ifdef TAG_RADIO
++    TAG,
++#endif
+     RECENT,
+     RADIO,
+     BLUETOOTH,
+@@ -204,6 +211,9 @@
+   }
+ 
+ public:
++#ifdef TAG_RADIO
++  void showTagPage() { _page = HomePage::TAG; }
++#endif
+   HomeScreen(UITask* task, mesh::RTCClock* rtc, SensorManager* sensors, NodePrefs* node_prefs)
+      : _task(task), _rtc(rtc), _sensors(sensors), _node_prefs(node_prefs), _page(0),
+        _shutdown_init(false), sensors_lpp(200) {  }
+@@ -328,6 +338,50 @@
+         display.drawTextCentered(display.width() / 2, 43, tmp);
+         #endif
+       }
++#ifdef TAG_RADIO
++    } else if (_page == HomePage::TAG) {
++      const TagState& t = tag_radio.state();
++      display.setColor(UIColor::primary_txt);
++      int mid = display.width() / 2;
++      if (t.confirm) {
++        display.setTextSize(1);
++        snprintf(tmp, sizeof(tmp), "%s claims", t.confirm_from);
++        display.drawTextCentered(mid, 20, tmp);
++        display.setTextSize(2);
++        snprintf(tmp, sizeof(tmp), "#%d", t.confirm_tag);
++        display.drawTextCentered(mid, 32, tmp);
++        display.setTextSize(1);
++        display.drawTextCentered(mid, 50, "Hold button = YES");
++      } else if (t.code[0]) {
++        display.setTextSize(1);
++        display.drawTextCentered(mid, 18, "Your code:");
++        display.setTextSize(2);
++        display.drawTextCentered(mid, 28, t.code);
++        display.setTextSize(1);
++        display.drawTextCentered(mid, 46, "visaliadiscgolf.com");
++        display.drawTextCentered(mid, 55, "/start");
++      } else {
++        display.setTextSize(1);
++        display.drawTextLeftAlign(0, 18, "TAG");
++        display.setTextSize(3);
++        snprintf(tmp, sizeof(tmp), "#%s", t.tag);
++        display.drawTextCentered(mid, 18, tmp);
++        display.setTextSize(1);
++        int y = 44;
++        if (t.nplaces > 0) {
++          display.drawTextEllipsized(0, y, display.width(), t.places[0]);
++          y += 10;
++        }
++        if (t.event[0]) {
++          snprintf(tmp, sizeof(tmp), "Next %s", t.event);
++          display.drawTextEllipsized(0, y, display.width(), tmp);
++        } else if (t.nplaces > 1) {
++          display.drawTextEllipsized(0, y, display.width(), t.places[1]);
++        } else {
++          display.drawTextEllipsized(0, y, display.width(), t.status);
++        }
++      }
++#endif
+     } else if (_page == HomePage::RECENT) {
+       the_mesh.getRecentlyHeard(recent, UI_RECENT_LIST_SIZE);
+       display.setColor(UIColor::primary_txt);
+@@ -575,6 +629,13 @@
+ #endif
+       return true;
+     }
++#ifdef TAG_RADIO
++    if (c == KEY_ENTER && _page == HomePage::TAG) {
++      tag_radio.buttonAction();
++      _task->showAlert(tag_radio.state().status, 1000);
++      return true;
++    }
++#endif
+     if (c == KEY_ENTER && _page == HomePage::BLUETOOTH) {
+       if (_task->isBluetoothEnabled()) {  // toggle Bluetooth on/off
+         _task->disableBluetooth();
+@@ -755,6 +816,9 @@
+ 
+   splash = new SplashScreen(this);
+   home = new HomeScreen(this, &rtc_clock, sensors, node_prefs);
++#ifdef TAG_RADIO
++  tag_radio.begin();
++#endif
+   msg_preview = new MsgPreviewScreen(this, &rtc_clock);
+   setCurrScreen(splash);
+ }
+@@ -797,6 +861,19 @@
+   // we only want to show text messages on display, not cli data
+   if (!(txt_type == TXT_TYPE_PLAIN || txt_type == TXT_TYPE_SIGNED_PLAIN)) return;
+ 
++#ifdef TAG_RADIO
++  if (tag_radio.handleText(from, text)) {   // league numbers/prompts: show the tag page, not a preview
++    ((HomeScreen *) home)->showTagPage();
++    setCurrScreen(home);
++    if (_display != NULL) {
++      if (!_display->isOn()) _display->turnOn();
++      _auto_off = millis() + AUTO_OFF_MILLIS;
++      _next_refresh = 100;
++    }
++    return;
++  }
++#endif
++
+   uint8_t path_len = pkt->isRouteFlood() ? pkt->path_len : 0xFF;
+   ((MsgPreviewScreen *) msg_preview)->addPreview(path_len, from.name, text);
+   setCurrScreen(msg_preview);
+@@ -922,6 +999,9 @@
+ 
+ void UITask::loop() {
+   char c = 0;
++#ifdef TAG_RADIO
++  tag_radio.loop();
++#endif
+ #if UI_HAS_JOYSTICK
+   int ev = user_btn.check();
+   if (ev == BUTTON_EVENT_CLICK) {
+diff -ruN a/variants/heltec_tracker/platformio.ini b/variants/heltec_tracker/platformio.ini
+--- a/variants/heltec_tracker/platformio.ini	2026-11-26 11:44:54.655240923 -0800
++++ b/variants/heltec_tracker/platformio.ini	2026-11-26 11:44:54.668098235 -0800
+@@ -192,3 +192,32 @@
+ extends = Heltec_tracker_base
+ build_src_filter = ${Heltec_tracker_base.build_src_filter}
+   +<../examples/kiss_modem/>
++
++; Visalia disc golf tag radio (BLE companion + tag page), local mesh preset
++[env:Heltec_Wireless_Tracker_tag_radio_ble]
++extends = Heltec_tracker_base
++build_flags =
++  ${Heltec_tracker_base.build_flags}
++  -I src/helpers/ui
++  -I examples/companion_radio/ui-new
++  -D DISPLAY_ROTATION=1
++  -D DISPLAY_CLASS=ST7735Display
++  -D MAX_CONTACTS=350
++  -D MAX_GROUP_CHANNELS=40
++  -D BLE_PIN_CODE=123456
++  -D OFFLINE_QUEUE_SIZE=256
++  -D LORA_FREQ=910.525
++  -D LORA_BW=62.5
++  -D LORA_SF=7
++  -D TAG_RADIO=1
++  -D TAG_LISTENER_KEY='"9adc5544befc0cf22117ce895a31701e0da57ba6efa0a4299338ff999bd2fa55"'
++  -D TAG_LISTENER_NAME='"DiscGolfListener"'
++build_src_filter = ${Heltec_tracker_base.build_src_filter}
++  +<helpers/esp32/*.cpp>
++  +<helpers/ui/MomentaryButton.cpp>
++  +<../examples/companion_radio/*.cpp>
++  +<../examples/companion_radio/ui-new/*.cpp>
++  +<helpers/ui/ST7735Display.cpp>
++lib_deps =
++  ${Heltec_tracker_base.lib_deps}
++  densaugeo/base64 @ ~1.4.0
+diff -ruN a/variants/heltec_tracker_v2/platformio.ini b/variants/heltec_tracker_v2/platformio.ini
+--- a/variants/heltec_tracker_v2/platformio.ini	2026-11-26 11:44:54.657088210 -0800
++++ b/variants/heltec_tracker_v2/platformio.ini	2026-11-26 11:44:54.670017411 -0800
+@@ -225,3 +225,31 @@
+ extends = Heltec_tracker_v2
+ build_src_filter = ${Heltec_tracker_v2.build_src_filter}
+   +<../examples/kiss_modem/>
++
++; Visalia disc golf tag radio (BLE companion + tag page), local mesh preset
++[env:heltec_tracker_v2_tag_radio_ble]
++extends = Heltec_tracker_v2
++build_flags =
++  ${Heltec_tracker_v2.build_flags}
++  -I examples/companion_radio/ui-new
++  -D MAX_CONTACTS=350
++  -D MAX_GROUP_CHANNELS=40
++  -D DISPLAY_CLASS=ST7735Display
++  -D BLE_PIN_CODE=123456
++  -D AUTO_SHUTDOWN_MILLIVOLTS=3400
++  -D OFFLINE_QUEUE_SIZE=256
++  -D LORA_FREQ=910.525
++  -D LORA_BW=62.5
++  -D LORA_SF=7
++  -D TAG_RADIO=1
++  -D TAG_LISTENER_KEY='"9adc5544befc0cf22117ce895a31701e0da57ba6efa0a4299338ff999bd2fa55"'
++  -D TAG_LISTENER_NAME='"DiscGolfListener"'
++build_src_filter = ${Heltec_tracker_v2.build_src_filter}
++  +<helpers/ui/ST7735Display.cpp>
++  +<helpers/ui/MomentaryButton.cpp>
++  +<helpers/esp32/*.cpp>
++  +<../examples/companion_radio/*.cpp>
++  +<../examples/companion_radio/ui-new/*.cpp>
++lib_deps =
++  ${Heltec_tracker_v2.lib_deps}
++  densaugeo/base64 @ ~1.4.0
+diff -ruN a/variants/heltec_v2/platformio.ini b/variants/heltec_v2/platformio.ini
+--- a/variants/heltec_v2/platformio.ini	2026-11-26 11:44:54.652530138 -0800
++++ b/variants/heltec_v2/platformio.ini	2026-11-26 11:44:54.665887519 -0800
+@@ -203,3 +203,32 @@
+ extends = Heltec_lora32_v2
+ build_src_filter = ${Heltec_lora32_v2.build_src_filter}
+   +<../examples/kiss_modem/>
++
++; Disc golf tag radio: the BLE companion firmware plus a tag page on the screen
++; (tag number, layout placements, next event, claim prompts). The MeshCore app,
++; identity, contacts and channels work as with the normal companion build.
++[env:Heltec_v2_tag_radio_ble]
++extends = Heltec_lora32_v2
++build_flags =
++  ${Heltec_lora32_v2.build_flags}
++  -I examples/companion_radio/ui-new
++  -D DISPLAY_CLASS=SSD1306Display
++  -D MAX_CONTACTS=160
++  -D MAX_GROUP_CHANNELS=8
++  -D BLE_PIN_CODE=123456
++  -D OFFLINE_QUEUE_SIZE=128
++  -D LORA_FREQ=910.525
++  -D LORA_SF=7
++  -D LORA_BW=62.5
++  -D TAG_RADIO=1
++  -D TAG_LISTENER_KEY='"9adc5544befc0cf22117ce895a31701e0da57ba6efa0a4299338ff999bd2fa55"'
++  -D TAG_LISTENER_NAME='"DiscGolfListener"'
++build_src_filter = ${Heltec_lora32_v2.build_src_filter}
++  +<helpers/esp32/*.cpp>
++  +<helpers/ui/SSD1306Display.cpp>
++  +<helpers/ui/MomentaryButton.cpp>
++  +<../examples/companion_radio/*.cpp>
++  +<../examples/companion_radio/ui-new/*.cpp>
++lib_deps =
++  ${Heltec_lora32_v2.lib_deps}
++  densaugeo/base64 @ ~1.4.0

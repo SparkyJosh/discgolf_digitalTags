@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Disc Golf Digital Tags - firmware flasher</title>
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+body {font-family:system-ui,sans-serif;max-width:760px;margin:auto;padding:20px;background:#f4f7f4;color:#223322;line-height:1.5}
+a {color:#176139}
+.board {background:#fff;border:1px solid #d6e3d8;border-radius:12px;padding:16px 18px;margin:16px 0}
+.board h2 {margin:0 0 6px;font-size:20px}
+code {background:#e7efe8;padding:1px 5px;border-radius:4px}
+.note {background:#fff4ce;padding:10px 14px;border-radius:8px}
+small {color:#556655}
+</style>
+</head>
+<body>
+<h1>Disc Golf Digital Tags</h1>
+<p>MeshCore companion firmware with a disc golf <strong>tag page</strong>: your league tag number, your place on
+each course layout this month, and the next event. Flash it straight from this page with Chrome or Edge on a
+computer and a USB cable.</p>
+
+<p class="note"><strong>Keep your radio's identity:</strong> when the flasher asks whether to erase the device,
+choose <strong>No</strong> if the radio already runs MeshCore and you want to keep its name, keys and contacts.
+Choose <strong>Yes</strong> for a brand new radio.</p>
+
+<div class="board">
+<h2>Heltec WiFi LoRa 32 V2</h2>
+<p>868-915 MHz board with the small OLED screen.</p>
+<esp-web-install-button manifest="manifest-heltec-v2.json"></esp-web-install-button>
+</div>
+
+<div class="board">
+<h2>Heltec Wireless Tracker V1.1</h2>
+<p>ESP32-S3 with the color screen and GPS. If it isn't detected, hold the USER button while plugging it in.</p>
+<esp-web-install-button manifest="manifest-heltec-tracker-v1.1.json"></esp-web-install-button>
+</div>
+
+<h2>After flashing</h2>
+<ol>
+<li>Pair the radio in the MeshCore app. Bluetooth PIN: <code>123456</code>. Radio settings are already
+910.525 MHz / 62.5 kHz / SF7 (US preset used around Visalia).</li>
+<li>Join the hashtag channel <code>#visaliadiscgolf</code>.</li>
+<li>Click the button to the tag page, then hold it. The radio asks the league for a 6-digit code.</li>
+<li>Enter the code with your name at <a href="https://visaliadiscgolf.com/start">visaliadiscgolf.com/start</a>.
+An organizer approves the radio, and your tag shows up.</li>
+</ol>
+<p><small>Source, protocol and build instructions: <a href="https://github.com/SparkyJosh/discgolf_digitalTags">github.com/SparkyJosh/discgolf_digitalTags</a>.
+Built on <a href="https://github.com/meshcore-dev/MeshCore">MeshCore</a>. Written by SparkyJosh with help from Claude, Anthropic's AI assistant.</small></p>
+</body>
+</html>

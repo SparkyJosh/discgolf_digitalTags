@@ -1,0 +1,16 @@
+{
+  "name": "Disc Golf Digital Tags - Heltec V2",
+  "version": "1.0.0",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP32",
+      "parts": [
+        { "path": "firmware/v1/heltec-v2/bootloader.bin", "offset": 4096 },
+        { "path": "firmware/v1/heltec-v2/partitions.bin", "offset": 32768 },
+        { "path": "firmware/v1/boot_app0.bin", "offset": 57344 },
+        { "path": "firmware/v1/heltec-v2/firmware.bin", "offset": 65536 }
+      ]
+    }
+  ]
+}
