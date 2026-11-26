@@ -12,8 +12,16 @@ ASCII, at most 140 bytes, and starts with `DG`.
 | `DG CLAIM 7` | I beat the holder of tag 7 |
 | `DG YES 7` / `DG NO 7` | As holder of tag 7, I accept / reject the claim |
 
-The radio sends a flood advert about 30 s after boot (the listener can only read DMs from radios it
-has heard), checks in with `DG RANK` at about 45 s, then every 6 hours.
+The listener can only read a DM from a radio it has heard, so requests go out as **advert, pause,
+DM**:
+
+- At boot: flood advert at about 15 s, then `DG HELLO` 30 s later. `DG HELLO` works for every radio:
+  a linked radio gets its numbers back, a new one gets a link code.
+- Every 6 hours: `DG RANK`.
+- Holding the button on the tag page: `DG HELLO` (no numbers yet) or `DG RANK`, with an advert and
+  30 s pause first if the last advert is more than 10 minutes old.
+- No answer within 2 minutes: advert, pause and ask once more; after that the screen says
+  "No reply: hold to retry".
 
 ## Listener to radio
 

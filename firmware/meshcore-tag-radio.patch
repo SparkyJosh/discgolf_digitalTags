@@ -18,10 +18,10 @@ index f32ea67a..1f53d3d6 100644
    radio_driver.setParams(_prefs.freq, _prefs.bw, _prefs.sf, _prefs.cr);
 diff --git a/examples/companion_radio/TagRadio.h b/examples/companion_radio/TagRadio.h
 new file mode 100644
-index 00000000..6fcd1326
+index 00000000..49696b7f
 --- /dev/null
 +++ b/examples/companion_radio/TagRadio.h
-@@ -0,0 +1,198 @@
+@@ -0,0 +1,265 @@
 +#pragma once
 +// Disc golf tag radio: shows the player's tag number, layout placements and the
 +// next event, received from the league's listener node as direct messages.
@@ -50,6 +50,13 @@ index 00000000..6fcd1326
 +#ifndef TAG_CHECKIN_EVERY_MS
 +  #define TAG_CHECKIN_EVERY_MS   (6UL * 3600UL * 1000UL)
 +#endif
++#ifndef TAG_ADVERT_PAUSE_MS
++  #define TAG_ADVERT_PAUSE_MS    30000UL           // advert, then wait this long before asking
++#endif
++#ifndef TAG_REPLY_WAIT_MS
++  #define TAG_REPLY_WAIT_MS      120000UL          // no answer by then: advert again and ask once more
++#endif
++#define TAG_ADVERT_FRESH_MS      (10UL * 60UL * 1000UL)  // a button press re-adverts if older than this
 +#define TAG_MAX_PLACES 4
 +
 +struct TagState {
@@ -70,8 +77,15 @@ index 00000000..6fcd1326
 +  uint8_t _pub[PUB_KEY_SIZE];
 +  TagState _st;
 +  bool _auto_hello_sent = false;
-+  bool _adverted = false;
-+  unsigned long _next_checkin = TAG_CHECKIN_FIRST_MS;
++  bool _booted = false;
++  unsigned long _next_checkin = 0;      // set after the boot request
++  unsigned long _last_advert = 0;
++  bool _ever_adverted = false;
++  char _queued[20] = "";                // request waiting for the advert pause
++  unsigned long _queued_at = 0;
++  char _awaiting[20] = "";              // last request still without an answer
++  unsigned long _awaiting_until = 0;
++  bool _retried = false;
 +
 +  static void copyField(char* dest, size_t size, const char* src, size_t len) {
 +    size_t n = len < size - 1 ? len : size - 1;
@@ -124,6 +138,7 @@ index 00000000..6fcd1326
 +  // Returns true if this was a tag message (the caller then skips the normal preview).
 +  bool handleText(const ContactInfo& from, const char* text) {
 +    if (!isListener(from) || strncmp(text, "DG", 2) != 0) return false;
++    _awaiting[0] = 0;                    // the league answered
 +    if (strncmp(text, "DG1;", 4) == 0) {
 +      parseNumbers(text);
 +    } else if (strncmp(text, "DG CONFIRM ", 11) == 0) {
@@ -187,32 +202,84 @@ index 00000000..6fcd1326
 +    return result != MSG_SEND_FAILED;
 +  }
 +
++  void advert() {
++    NodePrefs* prefs = the_mesh.getNodePrefs();
++    mesh::Packet* pkt = the_mesh.createSelfAdvert(prefs->node_name);
++    if (pkt) the_mesh.sendFlood(pkt);
++    _last_advert = millis();
++    _ever_adverted = true;
++  }
++
++  void ask(const char* text) {          // send now and watch for an answer
++    if (send(text)) {
++      strncpy(_awaiting, text, sizeof(_awaiting) - 1);
++      _awaiting[sizeof(_awaiting) - 1] = 0;
++      _awaiting_until = millis() + TAG_REPLY_WAIT_MS;
++    }
++  }
++
++  // The listener can only read a DM from a radio it has heard, so a request can
++  // go out as: flood advert, pause, then the DM.
++  void request(const char* text, bool advert_first) {
++    _retried = false;
++    if (!advert_first) {
++      ask(text);
++      return;
++    }
++    advert();
++    strncpy(_queued, text, sizeof(_queued) - 1);
++    _queued[sizeof(_queued) - 1] = 0;
++    _queued_at = millis() + TAG_ADVERT_PAUSE_MS;
++    strcpy(_st.status, "Advert sent, wait 30s");
++  }
++
++  // DG HELLO works for every radio: a linked one gets its numbers, a new one a code.
++  const char* checkinText() { return _st.have_numbers ? "DG RANK" : "DG HELLO"; }
++
 +  // Long press on the tag page.
 +  void buttonAction() {
 +    if (_st.confirm) {
 +      char msg[20];
 +      snprintf(msg, sizeof(msg), "DG YES %d", _st.confirm_tag);
 +      if (send(msg)) _st.confirm = false;
-+    } else if (!_st.have_numbers && _st.code[0] == 0 && _auto_hello_sent) {
-+      send("DG HELLO");
-+    } else {
-+      send("DG RANK");
++      return;
 +    }
++    if (_queued[0]) return;              // already waiting to ask
++    bool stale = !_ever_adverted || millis() - _last_advert > TAG_ADVERT_FRESH_MS;
++    request(checkinText(), stale || !_st.have_numbers);
 +  }
 +
-+  // Called from the UI loop: check in at boot and every few hours. A flood advert
-+  // goes out first so the listener knows this radio (it cannot read a DM from a
-+  // radio it has never heard).
++  // Called from the UI loop: at boot advert, pause, then ask; check in every few
++  // hours; if a request gets no answer, advert and ask once more.
 +  void loop() {
-+    if (!_adverted && millis() >= TAG_CHECKIN_FIRST_MS - 15000UL) {
-+      _adverted = true;
-+      NodePrefs* prefs = the_mesh.getNodePrefs();
-+      mesh::Packet* pkt = the_mesh.createSelfAdvert(prefs->node_name);
-+      if (pkt) the_mesh.sendFlood(pkt);
++    unsigned long now = millis();
++    if (!_booted && now >= TAG_CHECKIN_FIRST_MS - TAG_ADVERT_PAUSE_MS) {
++      _booted = true;
++      request("DG HELLO", true);
++      _next_checkin = now + TAG_ADVERT_PAUSE_MS + TAG_CHECKIN_EVERY_MS;
 +    }
-+    if (millis() >= _next_checkin) {
-+      _next_checkin = millis() + TAG_CHECKIN_EVERY_MS;
-+      send("DG RANK");
++    if (_queued[0] && (long)(now - _queued_at) >= 0) {
++      char text[20];
++      strcpy(text, _queued);
++      _queued[0] = 0;
++      ask(text);
++    }
++    if (_awaiting[0] && !_queued[0] && (long)(now - _awaiting_until) >= 0) {
++      if (!_retried) {
++        char text[20];
++        strcpy(text, _awaiting);
++        _awaiting[0] = 0;
++        request(text, true);
++        _retried = true;                 // request() cleared it; this is the one retry
++        strcpy(_st.status, "No reply, retrying");
++      } else {
++        _awaiting[0] = 0;
++        strcpy(_st.status, "No reply: hold to retry");
++      }
++    }
++    if (_booted && (long)(now - _next_checkin) >= 0) {
++      _next_checkin = now + TAG_CHECKIN_EVERY_MS;
++      if (!_queued[0]) request(checkinText(), false);
 +    }
 +  }
 +};
