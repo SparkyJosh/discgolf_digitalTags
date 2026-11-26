@@ -1,6 +1,26 @@
-diff -ruN a/examples/companion_radio/TagRadio.h b/examples/companion_radio/TagRadio.h
---- a/examples/companion_radio/TagRadio.h	1969-12-31 16:00:00.000000000 -0800
-+++ b/examples/companion_radio/TagRadio.h	2026-11-26 11:44:54.663706768 -0800
+diff --git a/examples/companion_radio/MyMesh.cpp b/examples/companion_radio/MyMesh.cpp
+index f32ea67a..1f53d3d6 100644
+--- a/examples/companion_radio/MyMesh.cpp
++++ b/examples/companion_radio/MyMesh.cpp
+@@ -999,7 +999,13 @@ void MyMesh::begin() {
+   resetContacts();
+   _store->loadContacts(this);
+   bootstrapRTCfromContacts();
++#if defined(TAG_DEFAULT_CHANNEL_NAME) && defined(TAG_DEFAULT_CHANNEL_PSK)
++  // Disc golf tag radios: a fresh install starts on the league channel instead of
++  // Public. Channels saved on the radio (loaded next) still replace this.
++  addChannel(TAG_DEFAULT_CHANNEL_NAME, TAG_DEFAULT_CHANNEL_PSK);
++#else
+   addChannel("Public", PUBLIC_GROUP_PSK); // pre-configure public channel
++#endif
+   _store->loadChannels(this);
+ 
+   radio_driver.setParams(_prefs.freq, _prefs.bw, _prefs.sf, _prefs.cr);
+diff --git a/examples/companion_radio/TagRadio.h b/examples/companion_radio/TagRadio.h
+new file mode 100644
+index 00000000..6fcd1326
+--- /dev/null
++++ b/examples/companion_radio/TagRadio.h
 @@ -0,0 +1,198 @@
 +#pragma once
 +// Disc golf tag radio: shows the player's tag number, layout placements and the
@@ -200,9 +220,10 @@ diff -ruN a/examples/companion_radio/TagRadio.h b/examples/companion_radio/TagRa
 +extern TagRadio tag_radio;
 +
 +#endif
-diff -ruN a/examples/companion_radio/ui-new/UITask.cpp b/examples/companion_radio/ui-new/UITask.cpp
---- a/examples/companion_radio/ui-new/UITask.cpp	2026-11-26 11:44:54.650577690 -0800
-+++ b/examples/companion_radio/ui-new/UITask.cpp	2026-11-26 11:44:54.661461397 -0800
+diff --git a/examples/companion_radio/ui-new/UITask.cpp b/examples/companion_radio/ui-new/UITask.cpp
+index bc25de79..97b8b17c 100644
+--- a/examples/companion_radio/ui-new/UITask.cpp
++++ b/examples/companion_radio/ui-new/UITask.cpp
 @@ -2,6 +2,10 @@
  #include <helpers/TxtDataHelpers.h>
  #include "../MyMesh.h"
@@ -214,7 +235,7 @@ diff -ruN a/examples/companion_radio/ui-new/UITask.cpp b/examples/companion_radi
  #include <time.h>
  #ifdef ENABLE_WIFI_INTERFACE
    #include <WiFi.h>
-@@ -89,6 +93,9 @@
+@@ -89,6 +93,9 @@ public:
  class HomeScreen : public UIScreen {
    enum HomePage {
      FIRST,
@@ -224,7 +245,7 @@ diff -ruN a/examples/companion_radio/ui-new/UITask.cpp b/examples/companion_radi
      RECENT,
      RADIO,
      BLUETOOTH,
-@@ -204,6 +211,9 @@
+@@ -204,6 +211,9 @@ class HomeScreen : public UIScreen {
    }
  
  public:
@@ -234,7 +255,7 @@ diff -ruN a/examples/companion_radio/ui-new/UITask.cpp b/examples/companion_radi
    HomeScreen(UITask* task, mesh::RTCClock* rtc, SensorManager* sensors, NodePrefs* node_prefs)
       : _task(task), _rtc(rtc), _sensors(sensors), _node_prefs(node_prefs), _page(0),
         _shutdown_init(false), sensors_lpp(200) {  }
-@@ -328,6 +338,50 @@
+@@ -328,6 +338,50 @@ public:
          display.drawTextCentered(display.width() / 2, 43, tmp);
          #endif
        }
@@ -285,7 +306,7 @@ diff -ruN a/examples/companion_radio/ui-new/UITask.cpp b/examples/companion_radi
      } else if (_page == HomePage::RECENT) {
        the_mesh.getRecentlyHeard(recent, UI_RECENT_LIST_SIZE);
        display.setColor(UIColor::primary_txt);
-@@ -575,6 +629,13 @@
+@@ -575,6 +629,13 @@ public:
  #endif
        return true;
      }
@@ -299,7 +320,7 @@ diff -ruN a/examples/companion_radio/ui-new/UITask.cpp b/examples/companion_radi
      if (c == KEY_ENTER && _page == HomePage::BLUETOOTH) {
        if (_task->isBluetoothEnabled()) {  // toggle Bluetooth on/off
          _task->disableBluetooth();
-@@ -755,6 +816,9 @@
+@@ -755,6 +816,9 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
  
    splash = new SplashScreen(this);
    home = new HomeScreen(this, &rtc_clock, sensors, node_prefs);
@@ -309,7 +330,7 @@ diff -ruN a/examples/companion_radio/ui-new/UITask.cpp b/examples/companion_radi
    msg_preview = new MsgPreviewScreen(this, &rtc_clock);
    setCurrScreen(splash);
  }
-@@ -797,6 +861,19 @@
+@@ -797,6 +861,19 @@ void UITask::onMessageRecv(mesh::Packet *pkt, const ContactInfo &from, uint8_t t
    // we only want to show text messages on display, not cli data
    if (!(txt_type == TXT_TYPE_PLAIN || txt_type == TXT_TYPE_SIGNED_PLAIN)) return;
  
@@ -329,7 +350,7 @@ diff -ruN a/examples/companion_radio/ui-new/UITask.cpp b/examples/companion_radi
    uint8_t path_len = pkt->isRouteFlood() ? pkt->path_len : 0xFF;
    ((MsgPreviewScreen *) msg_preview)->addPreview(path_len, from.name, text);
    setCurrScreen(msg_preview);
-@@ -922,6 +999,9 @@
+@@ -922,6 +999,9 @@ bool UITask::isButtonPressed() const {
  
  void UITask::loop() {
    char c = 0;
@@ -339,10 +360,11 @@ diff -ruN a/examples/companion_radio/ui-new/UITask.cpp b/examples/companion_radi
  #if UI_HAS_JOYSTICK
    int ev = user_btn.check();
    if (ev == BUTTON_EVENT_CLICK) {
-diff -ruN a/variants/heltec_tracker/platformio.ini b/variants/heltec_tracker/platformio.ini
---- a/variants/heltec_tracker/platformio.ini	2026-11-26 11:44:54.655240923 -0800
-+++ b/variants/heltec_tracker/platformio.ini	2026-11-26 11:44:54.668098235 -0800
-@@ -192,3 +192,32 @@
+diff --git a/variants/heltec_tracker/platformio.ini b/variants/heltec_tracker/platformio.ini
+index 75d1cadf..6e0f31f1 100644
+--- a/variants/heltec_tracker/platformio.ini
++++ b/variants/heltec_tracker/platformio.ini
+@@ -192,3 +192,34 @@ lib_deps =
  extends = Heltec_tracker_base
  build_src_filter = ${Heltec_tracker_base.build_src_filter}
    +<../examples/kiss_modem/>
@@ -366,6 +388,8 @@ diff -ruN a/variants/heltec_tracker/platformio.ini b/variants/heltec_tracker/pla
 +  -D TAG_RADIO=1
 +  -D TAG_LISTENER_KEY='"9adc5544befc0cf22117ce895a31701e0da57ba6efa0a4299338ff999bd2fa55"'
 +  -D TAG_LISTENER_NAME='"DiscGolfListener"'
++  -D TAG_DEFAULT_CHANNEL_NAME='"#visaliadiscgolf"'
++  -D TAG_DEFAULT_CHANNEL_PSK='"TY5TSlH7L3Lbxhu3YZHrCg=="'
 +build_src_filter = ${Heltec_tracker_base.build_src_filter}
 +  +<helpers/esp32/*.cpp>
 +  +<helpers/ui/MomentaryButton.cpp>
@@ -375,10 +399,11 @@ diff -ruN a/variants/heltec_tracker/platformio.ini b/variants/heltec_tracker/pla
 +lib_deps =
 +  ${Heltec_tracker_base.lib_deps}
 +  densaugeo/base64 @ ~1.4.0
-diff -ruN a/variants/heltec_tracker_v2/platformio.ini b/variants/heltec_tracker_v2/platformio.ini
---- a/variants/heltec_tracker_v2/platformio.ini	2026-11-26 11:44:54.657088210 -0800
-+++ b/variants/heltec_tracker_v2/platformio.ini	2026-11-26 11:44:54.670017411 -0800
-@@ -225,3 +225,31 @@
+diff --git a/variants/heltec_tracker_v2/platformio.ini b/variants/heltec_tracker_v2/platformio.ini
+index 5fd9edab..67c4fc77 100644
+--- a/variants/heltec_tracker_v2/platformio.ini
++++ b/variants/heltec_tracker_v2/platformio.ini
+@@ -225,3 +225,33 @@ lib_deps =
  extends = Heltec_tracker_v2
  build_src_filter = ${Heltec_tracker_v2.build_src_filter}
    +<../examples/kiss_modem/>
@@ -401,6 +426,8 @@ diff -ruN a/variants/heltec_tracker_v2/platformio.ini b/variants/heltec_tracker_
 +  -D TAG_RADIO=1
 +  -D TAG_LISTENER_KEY='"9adc5544befc0cf22117ce895a31701e0da57ba6efa0a4299338ff999bd2fa55"'
 +  -D TAG_LISTENER_NAME='"DiscGolfListener"'
++  -D TAG_DEFAULT_CHANNEL_NAME='"#visaliadiscgolf"'
++  -D TAG_DEFAULT_CHANNEL_PSK='"TY5TSlH7L3Lbxhu3YZHrCg=="'
 +build_src_filter = ${Heltec_tracker_v2.build_src_filter}
 +  +<helpers/ui/ST7735Display.cpp>
 +  +<helpers/ui/MomentaryButton.cpp>
@@ -410,10 +437,11 @@ diff -ruN a/variants/heltec_tracker_v2/platformio.ini b/variants/heltec_tracker_
 +lib_deps =
 +  ${Heltec_tracker_v2.lib_deps}
 +  densaugeo/base64 @ ~1.4.0
-diff -ruN a/variants/heltec_v2/platformio.ini b/variants/heltec_v2/platformio.ini
---- a/variants/heltec_v2/platformio.ini	2026-11-26 11:44:54.652530138 -0800
-+++ b/variants/heltec_v2/platformio.ini	2026-11-26 11:44:54.665887519 -0800
-@@ -203,3 +203,32 @@
+diff --git a/variants/heltec_v2/platformio.ini b/variants/heltec_v2/platformio.ini
+index 6435936e..cd03492e 100644
+--- a/variants/heltec_v2/platformio.ini
++++ b/variants/heltec_v2/platformio.ini
+@@ -203,3 +203,34 @@ lib_deps =
  extends = Heltec_lora32_v2
  build_src_filter = ${Heltec_lora32_v2.build_src_filter}
    +<../examples/kiss_modem/>
@@ -437,6 +465,8 @@ diff -ruN a/variants/heltec_v2/platformio.ini b/variants/heltec_v2/platformio.in
 +  -D TAG_RADIO=1
 +  -D TAG_LISTENER_KEY='"9adc5544befc0cf22117ce895a31701e0da57ba6efa0a4299338ff999bd2fa55"'
 +  -D TAG_LISTENER_NAME='"DiscGolfListener"'
++  -D TAG_DEFAULT_CHANNEL_NAME='"#visaliadiscgolf"'
++  -D TAG_DEFAULT_CHANNEL_PSK='"TY5TSlH7L3Lbxhu3YZHrCg=="'
 +build_src_filter = ${Heltec_lora32_v2.build_src_filter}
 +  +<helpers/esp32/*.cpp>
 +  +<helpers/ui/SSD1306Display.cpp>
@@ -445,4 +475,85 @@ diff -ruN a/variants/heltec_v2/platformio.ini b/variants/heltec_v2/platformio.in
 +  +<../examples/companion_radio/ui-new/*.cpp>
 +lib_deps =
 +  ${Heltec_lora32_v2.lib_deps}
++  densaugeo/base64 @ ~1.4.0
+diff --git a/variants/lilygo_techo/platformio.ini b/variants/lilygo_techo/platformio.ini
+index 81da2e48..d93f08d9 100644
+--- a/variants/lilygo_techo/platformio.ini
++++ b/variants/lilygo_techo/platformio.ini
+@@ -132,3 +132,37 @@ lib_deps =
+ extends = LilyGo_T-Echo
+ build_src_filter = ${LilyGo_T-Echo.build_src_filter}
+   +<../examples/kiss_modem/>
++
++; Visalia disc golf tag radio (BLE companion + tag page), local mesh preset. UNTESTED.
++[env:LilyGo_T-Echo_tag_radio_ble]
++extends = LilyGo_T-Echo
++board_build.ldscript = boards/nrf52840_s140_v6_extrafs.ld
++board_upload.maximum_size = 712704
++build_flags =
++  ${LilyGo_T-Echo.build_flags}
++  -I src/helpers/ui
++  -I examples/companion_radio/ui-new
++  -D MAX_CONTACTS=350
++  -D MAX_GROUP_CHANNELS=40
++  -D QSPIFLASH=1
++  -D BLE_PIN_CODE=123456
++  -D OFFLINE_QUEUE_SIZE=256
++  -D UI_RECENT_LIST_SIZE=9
++  -D UI_SENSORS_PAGE=1
++  -D UI_GPS_PAGE=1
++  -D AUTO_SHUTDOWN_MILLIVOLTS=3300
++  -D LORA_FREQ=910.525
++  -D LORA_BW=62.5
++  -D LORA_SF=7
++  -D TAG_RADIO=1
++  -D TAG_LISTENER_KEY='"9adc5544befc0cf22117ce895a31701e0da57ba6efa0a4299338ff999bd2fa55"'
++  -D TAG_LISTENER_NAME='"DiscGolfListener"'
++  -D TAG_DEFAULT_CHANNEL_NAME='"#visaliadiscgolf"'
++  -D TAG_DEFAULT_CHANNEL_PSK='"TY5TSlH7L3Lbxhu3YZHrCg=="'
++build_src_filter = ${LilyGo_T-Echo.build_src_filter}
++  +<helpers/nrf52/SerialBLEInterface.cpp>
++  +<../examples/companion_radio/*.cpp>
++  +<../examples/companion_radio/ui-new/*.cpp>
++lib_deps =
++  ${LilyGo_T-Echo.lib_deps}
++  densaugeo/base64 @ ~1.4.0
+diff --git a/variants/rak4631/platformio.ini b/variants/rak4631/platformio.ini
+index d2781d9f..7e3daf30 100644
+--- a/variants/rak4631/platformio.ini
++++ b/variants/rak4631/platformio.ini
+@@ -270,3 +270,34 @@ build_src_filter = ${rak4631.build_src_filter}
+   +<../examples/kiss_modem/>
+ lib_deps =
+   ${rak4631.lib_deps}
++
++; Visalia disc golf tag radio (BLE companion + tag page), local mesh preset. UNTESTED.
++[env:RAK_4631_tag_radio_ble]
++extends = rak4631
++board_build.ldscript = boards/nrf52840_s140_v6_extrafs.ld
++board_upload.maximum_size = 712704
++build_flags =
++  ${rak4631.build_flags}
++  -I examples/companion_radio/ui-new
++  -D PIN_USER_BTN=9
++  -D PIN_USER_BTN_ANA=31
++  -D DISPLAY_CLASS=SSD1306Display
++  -D MAX_CONTACTS=350
++  -D MAX_GROUP_CHANNELS=40
++  -D BLE_PIN_CODE=123456
++  -D OFFLINE_QUEUE_SIZE=256
++  -D LORA_FREQ=910.525
++  -D LORA_BW=62.5
++  -D LORA_SF=7
++  -D TAG_RADIO=1
++  -D TAG_LISTENER_KEY='"9adc5544befc0cf22117ce895a31701e0da57ba6efa0a4299338ff999bd2fa55"'
++  -D TAG_LISTENER_NAME='"DiscGolfListener"'
++  -D TAG_DEFAULT_CHANNEL_NAME='"#visaliadiscgolf"'
++  -D TAG_DEFAULT_CHANNEL_PSK='"TY5TSlH7L3Lbxhu3YZHrCg=="'
++build_src_filter = ${rak4631.build_src_filter}
++  +<helpers/nrf52/SerialBLEInterface.cpp>
++  +<../examples/companion_radio/*.cpp>
++  +<../examples/companion_radio/ui-new/*.cpp>
++lib_deps =
++  ${rak4631.lib_deps}
 +  densaugeo/base64 @ ~1.4.0

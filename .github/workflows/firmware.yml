@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        env: [Heltec_v2_tag_radio_ble, Heltec_Wireless_Tracker_tag_radio_ble]
+        env: [Heltec_v2_tag_radio_ble, Heltec_Wireless_Tracker_tag_radio_ble, RAK_4631_tag_radio_ble, LilyGo_T-Echo_tag_radio_ble]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -32,7 +32,7 @@ jobs:
       - name: Package
         run: |
           cd build/${{ matrix.env }}
-          zip ../../${{ matrix.env }}.zip bootloader.bin partitions.bin firmware.bin
+          zip ../../${{ matrix.env }}.zip *
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.env }}

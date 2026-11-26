@@ -32,12 +32,26 @@ it on the tag page to refresh (or to send `DG HELLO` on a radio that is not link
 | --- | --- | --- |
 | Heltec WiFi LoRa 32 V2 | `Heltec_v2_tag_radio_ble` | Tested |
 | Heltec Wireless Tracker V1.1 | `Heltec_Wireless_Tracker_tag_radio_ble` | Tested |
-| Heltec Wireless Tracker V2 | `heltec_tracker_v2_tag_radio_ble` | Builds, untested |
-| LilyGO T-Echo, RAK4631, Pico + Waveshare LoRa | | Planned |
+| Heltec Wireless Tracker V2 | `heltec_tracker_v2_tag_radio_ble` | Builds, **not tested yet** |
+| RAK WisBlock RAK4631 (with optional SSD1306 OLED) | `RAK_4631_tag_radio_ble` | Builds, **not tested yet** |
+| LilyGO T-Echo | `LilyGo_T-Echo_tag_radio_ble` | Builds, **not tested yet** |
+| Pi Pico + Waveshare LoRa | | Planned |
+
+> **RAK4631 and T-Echo builds have not been tested on hardware yet.** They are built from the same
+> code as the tested Heltec radios, but the screens, buttons and flashing differ. Keep a copy of your
+> current firmware, and please open an issue with what you find.
+
+nRF52 radios (RAK4631, T-Echo) are flashed with the `firmware.uf2` from the release zip: double-tap
+reset so the radio shows up as a USB drive, then copy the file onto it. Copying a `.uf2` keeps the
+radio's identity and contacts. The browser flasher covers the ESP32 radios only.
+
+A fresh install starts with the league channel **`#visaliadiscgolf`** instead of the usual **Public**
+channel, so new players aren't scrolling through Public traffic. Radios that already have saved
+channels keep them. Players can still add Public in the MeshCore app.
 
 Builds use the US mesh preset used around Visalia: **910.525 MHz, BW 62.5 kHz, SF 7**, Bluetooth
-PIN `123456`. Change `LORA_FREQ`, `LORA_BW`, `LORA_SF` and `TAG_LISTENER_KEY` in the patch to run your
-own league.
+PIN `123456`. Change `LORA_FREQ`, `LORA_BW`, `LORA_SF`, `TAG_LISTENER_KEY` and `TAG_DEFAULT_CHANNEL_*` in the patch to
+run your own league.
 
 ## How it fits together
 
@@ -78,7 +92,7 @@ Needs git and [PlatformIO](https://platformio.org/).
 ```
 
 The script clones MeshCore at the tested commit (`75b04ef`), applies
-`firmware/meshcore-tag-radio.patch` and builds. Binaries land in `build/<env>/`. To flash over USB
+`firmware/meshcore-tag-radio.patch` and builds. Binaries land in `build/<env>/` (`.bin` files for ESP32 boards, `firmware.uf2` for nRF52 boards). To flash over USB
 from that MeshCore checkout:
 
 ```bash
