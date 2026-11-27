@@ -1,8 +1,26 @@
 diff --git a/examples/companion_radio/MyMesh.cpp b/examples/companion_radio/MyMesh.cpp
-index f32ea67a..1f53d3d6 100644
+index f32ea67a..4240ad14 100644
 --- a/examples/companion_radio/MyMesh.cpp
 +++ b/examples/companion_radio/MyMesh.cpp
-@@ -999,7 +999,13 @@ void MyMesh::begin() {
+@@ -1,4 +1,7 @@
+ #include "MyMesh.h"
++#if defined(TAG_RADIO) && !defined(DISPLAY_CLASS)
++  #include "TagRadio.h"   // screenless tag radio: league DMs are handled here
++#endif
+ 
+ #include <Arduino.h> // needed for PlatformIO
+ #ifdef ENABLE_WIFI_INTERFACE
+@@ -528,6 +531,9 @@ void MyMesh::onMessageRecv(const ContactInfo &from, mesh::Packet *pkt, uint32_t
+                            const char *text) {
+   markConnectionActive(from); // in case this is from a server, and we have a connection
+   queueMessage(from, TXT_TYPE_PLAIN, pkt, sender_timestamp, NULL, 0, text);
++#if defined(TAG_RADIO) && !defined(DISPLAY_CLASS)
++  tag_radio.handleText(from, text);     // the app still gets the message as normal
++#endif
+ }
+ 
+ void MyMesh::onCommandDataRecv(const ContactInfo &from, mesh::Packet *pkt, uint32_t sender_timestamp, const char *text) {
+@@ -999,7 +1005,13 @@ void MyMesh::begin() {
    resetContacts();
    _store->loadContacts(this);
    bootstrapRTCfromContacts();
@@ -287,6 +305,45 @@ index 00000000..49696b7f
 +extern TagRadio tag_radio;
 +
 +#endif
+diff --git a/examples/companion_radio/main.cpp b/examples/companion_radio/main.cpp
+index 839d4958..b1d6584c 100644
+--- a/examples/companion_radio/main.cpp
++++ b/examples/companion_radio/main.cpp
+@@ -107,6 +107,13 @@ MultiSerialInterface interface_manager;
+ #endif
+ 
+ /* GLOBAL OBJECTS */
++#if defined(TAG_RADIO) && !defined(DISPLAY_CLASS)
++  // Screenless tag radio: the tag logic runs here instead of in the UI task;
++  // codes and numbers show up as DMs in the MeshCore app.
++  #include "TagRadio.h"
++  TagRadio tag_radio;
++#endif
++
+ #ifdef DISPLAY_CLASS
+   #include "UITask.h"
+   UITask ui_task(&board, &interface_manager);
+@@ -286,6 +293,10 @@ void setup() {
+   the_mesh.setListener(&ui_task);
+ #endif
+ 
++#if defined(TAG_RADIO) && !defined(DISPLAY_CLASS)
++  tag_radio.begin();
++#endif
++
+   board.onBootComplete();
+ }
+ 
+@@ -295,6 +306,9 @@ void loop() {
+   sensors.loop();
+ #ifdef DISPLAY_CLASS
+   ui_task.loop();
++#endif
++#if defined(TAG_RADIO) && !defined(DISPLAY_CLASS)
++  tag_radio.loop();
+ #endif
+   rtc_clock.tick();
+   board.loop();
 diff --git a/examples/companion_radio/ui-new/UITask.cpp b/examples/companion_radio/ui-new/UITask.cpp
 index bc25de79..97b8b17c 100644
 --- a/examples/companion_radio/ui-new/UITask.cpp
@@ -623,4 +680,37 @@ index d2781d9f..7e3daf30 100644
 +  +<../examples/companion_radio/ui-new/*.cpp>
 +lib_deps =
 +  ${rak4631.lib_deps}
++  densaugeo/base64 @ ~1.4.0
+diff --git a/variants/rpi_picow/platformio.ini b/variants/rpi_picow/platformio.ini
+index 9814f397..105dfb00 100644
+--- a/variants/rpi_picow/platformio.ini
++++ b/variants/rpi_picow/platformio.ini
+@@ -138,3 +138,28 @@ lib_deps = ${rpi_picow.lib_deps}
+ extends = rpi_picow
+ build_src_filter = ${rpi_picow.build_src_filter}
+   +<../examples/kiss_modem/>
++
++; Visalia disc golf tag radio: Raspberry Pi Pico W + Waveshare Pico-LoRa-SX1262 hat.
++; Screenless companion over Bluetooth (PIN 123456) and USB; link codes and numbers
++; arrive as DMs in the MeshCore app. UNTESTED.
++[env:PicoW_Waveshare_tag_radio]
++extends = rpi_picow
++build_flags = ${rpi_picow.build_flags}
++  -D MAX_CONTACTS=100
++  -D MAX_GROUP_CHANNELS=8
++  -D ENABLE_USB_INTERFACE
++  -D PIO_FRAMEWORK_ARDUINO_ENABLE_BLUETOOTH
++  -D BLE_PIN_CODE=123456
++  -D LORA_FREQ=910.525
++  -D LORA_BW=62.5
++  -D LORA_SF=7
++  -D TAG_RADIO=1
++  -D TAG_LISTENER_KEY='"9adc5544befc0cf22117ce895a31701e0da57ba6efa0a4299338ff999bd2fa55"'
++  -D TAG_LISTENER_NAME='"DiscGolfListener"'
++  -D TAG_DEFAULT_CHANNEL_NAME='"#visaliadiscgolf"'
++  -D TAG_DEFAULT_CHANNEL_PSK='"TY5TSlH7L3Lbxhu3YZHrCg=="'
++build_src_filter = ${rpi_picow.build_src_filter}
++  +<helpers/rp2040/SerialBLEInterface.cpp>
++  +<../examples/companion_radio/*.cpp>
++lib_deps = ${rpi_picow.lib_deps}
 +  densaugeo/base64 @ ~1.4.0

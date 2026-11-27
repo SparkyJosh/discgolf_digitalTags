@@ -35,14 +35,14 @@ it on the tag page to refresh (or to send `DG HELLO` on a radio that is not link
 | Heltec Wireless Tracker V2 | `heltec_tracker_v2_tag_radio_ble` | Builds, **not tested yet** |
 | RAK WisBlock RAK4631 (with optional SSD1306 OLED) | `RAK_4631_tag_radio_ble` | Builds, **not tested yet** |
 | LilyGO T-Echo | `LilyGo_T-Echo_tag_radio_ble` | Builds, **not tested yet** |
-| Pi Pico + Waveshare LoRa | | Planned |
+| Raspberry Pi Pico W + Waveshare Pico-LoRa-SX1262 hat (no screen) | `PicoW_Waveshare_tag_radio` | Builds, **not tested yet** |
 
 > **RAK4631 and T-Echo builds have not been tested on hardware yet.** They are built from the same
 > code as the tested Heltec radios, but the screens, buttons and flashing differ. Keep a copy of your
 > current firmware, and please open an issue with what you find.
 
-nRF52 radios (RAK4631, T-Echo) are flashed with the `firmware.uf2` from the release zip: double-tap
-reset so the radio shows up as a USB drive, then copy the file onto it. Copying a `.uf2` keeps the
+nRF52 radios (RAK4631, T-Echo) and the Pico W are flashed with the `firmware.uf2` from the release zip: double-tap
+reset (on a Pico W, hold BOOTSEL while plugging in) so the radio shows up as a USB drive, then copy the file onto it. Copying a `.uf2` keeps the
 radio's identity and contacts. The browser flasher covers the ESP32 radios only.
 
 A fresh install starts with the league channel **`#visaliadiscgolf`** instead of the usual **Public**
@@ -78,6 +78,9 @@ run your own league.
 3. On the tag page, hold the button. The radio receives a 6-digit code.
 4. Enter the code and your name at [visaliadiscgolf.com/start](https://visaliadiscgolf.com/start).
    Once an organizer approves it, your tag appears.
+
+Screenless tag radios (the Pico W build) do the same check-ins; the code and numbers show up as
+messages from DiscGolfListener in the MeshCore app.
 
 **No tag firmware, or a radio without a screen?** Use the stock MeshCore app: send an advert, then
 DM **DiscGolfListener** the text `DG HELLO`. The code comes back as a DM in the app. Typing `/start`

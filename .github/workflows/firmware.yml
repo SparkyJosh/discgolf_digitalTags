@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        env: [Heltec_v2_tag_radio_ble, Heltec_Wireless_Tracker_tag_radio_ble, RAK_4631_tag_radio_ble, LilyGo_T-Echo_tag_radio_ble]
+        env: [Heltec_v2_tag_radio_ble, Heltec_Wireless_Tracker_tag_radio_ble, RAK_4631_tag_radio_ble, LilyGo_T-Echo_tag_radio_ble, PicoW_Waveshare_tag_radio]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
