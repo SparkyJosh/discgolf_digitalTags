@@ -35,7 +35,7 @@ it on the tag page to refresh (or to send `DG HELLO` on a radio that is not link
 | Heltec Wireless Tracker V2 | `heltec_tracker_v2_tag_radio_ble` | Builds, **not tested yet** |
 | RAK WisBlock RAK4631 (with optional SSD1306 OLED) | `RAK_4631_tag_radio_ble` | Builds, **not tested yet** |
 | LilyGO T-Echo | `LilyGo_T-Echo_tag_radio_ble` | Builds, **not tested yet** |
-| Raspberry Pi Pico W + Waveshare Pico-LoRa-SX1262 hat (no screen) | `PicoW_Waveshare_tag_radio` | Builds, **not tested yet** |
+| Raspberry Pi Pico W + Waveshare Pico-LoRa-SX1262 hat (no screen) | `PicoW_Waveshare_tag_radio` | Tested |
 
 > **RAK4631 and T-Echo builds have not been tested on hardware yet.** They are built from the same
 > code as the tested Heltec radios, but the screens, buttons and flashing differ. Keep a copy of your
