@@ -31,6 +31,8 @@ it on the tag page to refresh (or to send `DG HELLO` on a radio that is not link
 | Radio | PlatformIO env | Status |
 | --- | --- | --- |
 | Heltec WiFi LoRa 32 V2 | `Heltec_v2_tag_radio_ble` | Tested |
+| Heltec WiFi LoRa 32 V3 | `Heltec_v3_tag_radio_ble` | Tested |
+| Heltec WiFi LoRa 32 V4 (OLED version) | `heltec_v4_tag_radio_ble` | Builds, **not tested yet** |
 | Heltec Wireless Tracker V1.1 | `Heltec_Wireless_Tracker_tag_radio_ble` | Tested |
 | Heltec Wireless Tracker V2 | `heltec_tracker_v2_tag_radio_ble` | Builds, **not tested yet** |
 | RAK WisBlock RAK4631 (with optional SSD1306 OLED) | `RAK_4631_tag_radio_ble` | Builds, **not tested yet** |
@@ -41,9 +43,28 @@ it on the tag page to refresh (or to send `DG HELLO` on a radio that is not link
 > code as the tested Heltec radios, but the screens, buttons and flashing differ. Keep a copy of your
 > current firmware, and please open an issue with what you find.
 
-nRF52 radios (RAK4631, T-Echo) and the Pico W are flashed with the `firmware.uf2` from the release zip: double-tap
-reset (on a Pico W, hold BOOTSEL while plugging in) so the radio shows up as a USB drive, then copy the file onto it. Copying a `.uf2` keeps the
-radio's identity and contacts. The browser flasher covers the ESP32 radios only.
+## Download a ready-made file (no building needed)
+
+Every [release](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest) has one file per radio,
+built by GitHub Actions from the patch in this repo:
+
+| Radio | Full install | Update (keeps contacts) |
+| --- | --- | --- |
+| Heltec V2 | [heltec-v2-merged.bin](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-heltec-v2-merged.bin) | [heltec-v2.bin](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-heltec-v2.bin) |
+| Heltec V3 | [heltec-v3-merged.bin](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-heltec-v3-merged.bin) | [heltec-v3.bin](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-heltec-v3.bin) |
+| Heltec V4 (not tested yet) | [heltec-v4-merged.bin](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-heltec-v4-merged.bin) | [heltec-v4.bin](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-heltec-v4.bin) |
+| Heltec Wireless Tracker V1.1 | [heltec-tracker-v1.1-merged.bin](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-heltec-tracker-v1.1-merged.bin) | [heltec-tracker-v1.1.bin](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-heltec-tracker-v1.1.bin) |
+| Pico W + Waveshare hat | [pico-w-waveshare.uf2](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-pico-w-waveshare.uf2) | same file |
+| RAK4631 (not tested yet) | [rak4631.uf2](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-rak4631.uf2) | same file |
+| LilyGO T-Echo (not tested yet) | [t-echo.uf2](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-t-echo.uf2) | same file |
+
+- **ESP32 radios:** the easiest route is this project's [web flasher](https://sparkyjosh.github.io/discgolf_digitalTags/)
+  (no download at all). With the [MeshCore web flasher](https://flasher.meshcore.co.uk/), choose
+  *Custom firmware* and pick the `-merged.bin` file. With any other ESP32 tool, write `-merged.bin` at
+  address `0x0`, or the update `.bin` at `0x10000`.
+- **RAK4631, T-Echo, Pico W:** double-tap reset (on a Pico W, hold BOOTSEL while plugging in) so the radio
+  shows up as a USB drive, then copy the `.uf2` onto it. This keeps the radio's identity and contacts.
+  nRF52 releases also include a `-dfu.zip` for flashers that use serial DFU.
 
 A fresh install starts with the league channel **`#visaliadiscgolf`** instead of the usual **Public**
 channel, so new players aren't scrolling through Public traffic. Radios that already have saved
@@ -92,7 +113,8 @@ Flashing over an existing MeshCore install keeps the radio's name, keys and cont
 
 ## Building the firmware
 
-Needs git and [PlatformIO](https://platformio.org/).
+Only needed to change the firmware; the ready-made files above cover the supported radios.
+Needs git, python3 and [PlatformIO](https://platformio.org/).
 
 ```bash
 ./firmware/build.sh                          # all supported boards
@@ -100,23 +122,26 @@ Needs git and [PlatformIO](https://platformio.org/).
 ```
 
 The script clones MeshCore at the tested commit (`75b04ef`), applies
-`firmware/meshcore-tag-radio.patch` and builds. Binaries land in `build/<env>/` (`.bin` files for ESP32 boards, `firmware.uf2` for nRF52 boards). To flash over USB
+`firmware/meshcore-tag-radio.patch` and builds. PlatformIO's files land in `build/<env>/`, and the
+single ready-to-flash files (the same ones attached to releases) in `build/release/`. ESP32 builds are
+combined into one `-merged.bin` by `firmware/merge_bin.py` (standard library only). To flash over USB
 from that MeshCore checkout:
 
 ```bash
 cd build/MeshCore && pio run -e Heltec_v2_tag_radio_ble -t upload
 ```
 
-GitHub Actions builds every push; pushing a version tag (`git tag v1.0.1 && git push --tags`)
-publishes a release with the binaries attached.
+GitHub Actions builds every push; pushing a version tag (`git tag v1.4.0 && git push --tags`)
+publishes a release with the ready-to-flash files attached.
 
 ## Repository layout
 
 | Path | What |
 | --- | --- |
 | `firmware/meshcore-tag-radio.patch` | Patch on MeshCore: `TagRadio.h` (new), tag page in `ui-new/UITask.cpp`, board envs |
-| `firmware/build.sh` | Clone, patch, build |
-| `docs/` | Web flasher (GitHub Pages) and prebuilt v1 binaries |
+| `firmware/build.sh` | Clone, patch, build, and make the ready-to-flash files |
+| `firmware/merge_bin.py`, `firmware/boot_app0.bin` | Combine an ESP32 build into one file flashed at `0x0` |
+| `docs/` | Web flasher (GitHub Pages) and the binaries it serves |
 | `server/` | League side: tags, layouts, events, radio messaging and admin/public pages (Python) |
 | `PROTOCOL.md` | The radio message format |
 

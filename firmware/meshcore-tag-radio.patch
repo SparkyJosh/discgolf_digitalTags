@@ -600,6 +600,86 @@ index 6435936e..cd03492e 100644
 +lib_deps =
 +  ${Heltec_lora32_v2.lib_deps}
 +  densaugeo/base64 @ ~1.4.0
+diff --git a/variants/heltec_v3/platformio.ini b/variants/heltec_v3/platformio.ini
+index 06c02856..5af38b4a 100644
+--- a/variants/heltec_v3/platformio.ini
++++ b/variants/heltec_v3/platformio.ini
+@@ -182,6 +182,35 @@ lib_deps =
+   ${Heltec_lora32_v3.lib_deps}
+   densaugeo/base64 @ ~1.4.0
+ 
++[env:Heltec_v3_tag_radio_ble]
++extends = Heltec_lora32_v3
++build_flags =
++  ${Heltec_lora32_v3.build_flags}
++  -I examples/companion_radio/ui-new
++  -D MAX_CONTACTS=160
++  -D MAX_GROUP_CHANNELS=8
++  -D DISPLAY_CLASS=SSD1306Display
++  -D BLE_PIN_CODE=123456
++  -D AUTO_SHUTDOWN_MILLIVOLTS=3400
++  -D OFFLINE_QUEUE_SIZE=128
++  -D LORA_FREQ=910.525
++  -D LORA_SF=7
++  -D LORA_BW=62.5
++  -D TAG_RADIO=1
++  -D TAG_LISTENER_KEY='"9adc5544befc0cf22117ce895a31701e0da57ba6efa0a4299338ff999bd2fa55"'
++  -D TAG_LISTENER_NAME='"DiscGolfListener"'
++  -D TAG_DEFAULT_CHANNEL_NAME='"#visaliadiscgolf"'
++  -D TAG_DEFAULT_CHANNEL_PSK='"TY5TSlH7L3Lbxhu3YZHrCg=="'
++build_src_filter = ${Heltec_lora32_v3.build_src_filter}
++  +<helpers/ui/SSD1306Display.cpp>
++  +<helpers/ui/MomentaryButton.cpp>
++  +<helpers/esp32/*.cpp>
++  +<../examples/companion_radio/*.cpp>
++  +<../examples/companion_radio/ui-new/*.cpp>
++lib_deps =
++  ${Heltec_lora32_v3.lib_deps}
++  densaugeo/base64 @ ~1.4.0
++
+ [env:Heltec_v3_companion_radio_wifi]
+ extends = Heltec_lora32_v3
+ build_flags =
+diff --git a/variants/heltec_v4/platformio.ini b/variants/heltec_v4/platformio.ini
+index 76e8e714..02886400 100644
+--- a/variants/heltec_v4/platformio.ini
++++ b/variants/heltec_v4/platformio.ini
+@@ -225,6 +225,35 @@ lib_deps =
+   ${heltec_v4_oled.lib_deps}
+   densaugeo/base64 @ ~1.4.0
+ 
++[env:heltec_v4_tag_radio_ble]
++extends = heltec_v4_oled
++build_flags =
++  ${heltec_v4_oled.build_flags}
++  -I examples/companion_radio/ui-new
++  -D MAX_CONTACTS=160
++  -D MAX_GROUP_CHANNELS=8
++  -D DISPLAY_CLASS=SSD1306Display
++  -D BLE_PIN_CODE=123456
++  -D AUTO_SHUTDOWN_MILLIVOLTS=3400
++  -D OFFLINE_QUEUE_SIZE=128
++  -D LORA_FREQ=910.525
++  -D LORA_SF=7
++  -D LORA_BW=62.5
++  -D TAG_RADIO=1
++  -D TAG_LISTENER_KEY='"9adc5544befc0cf22117ce895a31701e0da57ba6efa0a4299338ff999bd2fa55"'
++  -D TAG_LISTENER_NAME='"DiscGolfListener"'
++  -D TAG_DEFAULT_CHANNEL_NAME='"#visaliadiscgolf"'
++  -D TAG_DEFAULT_CHANNEL_PSK='"TY5TSlH7L3Lbxhu3YZHrCg=="'
++build_src_filter = ${heltec_v4_oled.build_src_filter}
++  +<helpers/ui/SSD1306Display.cpp>
++  +<helpers/ui/MomentaryButton.cpp>
++  +<helpers/esp32/*.cpp>
++  +<../examples/companion_radio/*.cpp>
++  +<../examples/companion_radio/ui-new/*.cpp>
++lib_deps =
++  ${heltec_v4_oled.lib_deps}
++  densaugeo/base64 @ ~1.4.0
++
+ [env:heltec_v4_companion_radio_wifi]
+ extends = heltec_v4_oled
+ build_flags =
 diff --git a/variants/lilygo_techo/platformio.ini b/variants/lilygo_techo/platformio.ini
 index 81da2e48..d93f08d9 100644
 --- a/variants/lilygo_techo/platformio.ini
