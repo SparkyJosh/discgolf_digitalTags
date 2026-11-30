@@ -8,7 +8,7 @@
 # Output, per board:
 #   build/<env>/       PlatformIO's own files (bootloader.bin, partitions.bin, firmware.bin / firmware.uf2 ...)
 #   build/release/     ready-to-flash single files, the same ones attached to each GitHub release:
-#     discgolf-tags-<board>-merged.bin   ESP32 full install, flash at 0x0 (MeshCore web flasher "Custom firmware")
+#     discgolf-tags-<board>-merged.bin   ESP32 full install, flash at 0x0
 #     discgolf-tags-<board>.bin          ESP32 update, flash at 0x10000, keeps identity and contacts
 #     discgolf-tags-<board>.uf2          nRF52 / Pico: copy onto the radio's USB drive
 #     discgolf-tags-<board>-dfu.zip      nRF52: DFU package for web flashers that use serial DFU

@@ -59,9 +59,8 @@ built by GitHub Actions from the patch in this repo:
 | LilyGO T-Echo (not tested yet) | [t-echo.uf2](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-t-echo.uf2) | same file |
 
 - **ESP32 radios:** the easiest route is this project's [web flasher](https://sparkyjosh.github.io/discgolf_digitalTags/)
-  (no download at all). With the [MeshCore web flasher](https://flasher.meshcore.co.uk/), choose
-  *Custom firmware* and pick the `-merged.bin` file. With any other ESP32 tool, write `-merged.bin` at
-  address `0x0`, or the update `.bin` at `0x10000`.
+  (no download at all). With any other ESP32 flashing tool (for example `esptool`), write the
+  `-merged.bin` at address `0x0` for a full install, or the update `.bin` at `0x10000`.
 - **RAK4631, T-Echo, Pico W:** double-tap reset (on a Pico W, hold BOOTSEL while plugging in) so the radio
   shows up as a USB drive, then copy the `.uf2` onto it. This keeps the radio's identity and contacts.
   nRF52 releases also include a `-dfu.zip` for flashers that use serial DFU.

@@ -55,8 +55,7 @@ Choose <strong>Yes</strong> for a brand new radio.</p>
 <p>Every release has a ready-to-flash file for each radio, so nobody has to build anything:</p>
 <ul>
 <li><strong>ESP32 radios</strong> (Heltec V2, V3, V4, Wireless Tracker): the <code>-merged.bin</code> file is a full install.
-In the <a href="https://flasher.meshcore.co.uk/">MeshCore web flasher</a> choose <em>Custom firmware</em> and pick it, or write it at
-address <code>0x0</code> with any ESP32 flashing tool. The plain <code>.bin</code> is an update that keeps the radio's identity and contacts
+Write it at address <code>0x0</code> with any ESP32 flashing tool (for example <code>esptool</code>), or simply use the buttons above. The plain <code>.bin</code> is an update that keeps the radio's identity and contacts
 (address <code>0x10000</code>).</li>
 <li><strong>RAK4631, T-Echo, Pico W</strong>: copy the <code>.uf2</code> file onto the radio's USB drive (double-tap reset; on a Pico W hold
 BOOTSEL while plugging it in). This keeps the radio's identity and contacts.</li>
