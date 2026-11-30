@@ -51,6 +51,10 @@ git apply "$HERE/meshcore-tag-radio.patch"
 for env in "${ENVS[@]}"; do
   name="${BOARD[$env]:?no board name for $env in build.sh}"
   pio run -e "$env"
+  # nRF52 builds only make a .hex; MeshCore's create_uf2 target converts it for drag-and-drop
+  if [ -f ".pio/build/$env/firmware.hex" ] && [ ! -f ".pio/build/$env/firmware.uf2" ]; then
+    pio run -e "$env" -t create_uf2
+  fi
   out="$ROOT/build/$env"
   mkdir -p "$out"
   for f in bootloader.bin partitions.bin firmware.bin firmware.uf2 firmware.zip firmware.hex; do

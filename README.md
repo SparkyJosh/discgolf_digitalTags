@@ -32,7 +32,7 @@ it on the tag page to refresh (or to send `DG HELLO` on a radio that is not link
 | --- | --- | --- |
 | Heltec WiFi LoRa 32 V2 | `Heltec_v2_tag_radio_ble` | Tested |
 | Heltec WiFi LoRa 32 V3 | `Heltec_v3_tag_radio_ble` | Tested |
-| Heltec WiFi LoRa 32 V4 (OLED version) | `heltec_v4_tag_radio_ble` | Builds, **not tested yet** |
+| Heltec WiFi LoRa 32 V4 (OLED version) | `heltec_v4_tag_radio_ble` | Tested |
 | Heltec Wireless Tracker V1.1 | `Heltec_Wireless_Tracker_tag_radio_ble` | Tested |
 | Heltec Wireless Tracker V2 | `heltec_tracker_v2_tag_radio_ble` | Builds, **not tested yet** |
 | RAK WisBlock RAK4631 (with optional SSD1306 OLED) | `RAK_4631_tag_radio_ble` | Builds, **not tested yet** |
@@ -52,7 +52,7 @@ built by GitHub Actions from the patch in this repo:
 | --- | --- | --- |
 | Heltec V2 | [heltec-v2-merged.bin](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-heltec-v2-merged.bin) | [heltec-v2.bin](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-heltec-v2.bin) |
 | Heltec V3 | [heltec-v3-merged.bin](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-heltec-v3-merged.bin) | [heltec-v3.bin](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-heltec-v3.bin) |
-| Heltec V4 (not tested yet) | [heltec-v4-merged.bin](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-heltec-v4-merged.bin) | [heltec-v4.bin](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-heltec-v4.bin) |
+| Heltec V4 | [heltec-v4-merged.bin](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-heltec-v4-merged.bin) | [heltec-v4.bin](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-heltec-v4.bin) |
 | Heltec Wireless Tracker V1.1 | [heltec-tracker-v1.1-merged.bin](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-heltec-tracker-v1.1-merged.bin) | [heltec-tracker-v1.1.bin](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-heltec-tracker-v1.1.bin) |
 | Pico W + Waveshare hat | [pico-w-waveshare.uf2](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-pico-w-waveshare.uf2) | same file |
 | RAK4631 (not tested yet) | [rak4631.uf2](https://github.com/SparkyJosh/discgolf_digitalTags/releases/latest/download/discgolf-tags-rak4631.uf2) | same file |
