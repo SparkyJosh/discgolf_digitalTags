@@ -20,8 +20,10 @@ DM**:
 - Every 6 hours: `DG RANK`.
 - Holding the button on the tag page: `DG HELLO` (no numbers yet) or `DG RANK`, with an advert and
   30 s pause first if the last advert is more than 10 minutes old.
+- Answering a `DG CONFIRM` prompt on the tag page: hold = `DG YES 7`, double-click = `DG NO 7`, sent
+  straight away. The prompt stays up until the listener answers (`DG OK ...` / `DG ERR ...`).
 - No answer within 2 minutes: advert, pause and ask once more; after that the screen says
-  "No reply: hold to retry".
+  "No reply: hold to retry" (or "No reply: try again" with the claim prompt still showing).
 
 ## Listener to radio
 

@@ -36,10 +36,10 @@ index f32ea67a..4240ad14 100644
    radio_driver.setParams(_prefs.freq, _prefs.bw, _prefs.sf, _prefs.cr);
 diff --git a/examples/companion_radio/TagRadio.h b/examples/companion_radio/TagRadio.h
 new file mode 100644
-index 00000000..49696b7f
+index 00000000..40f704a7
 --- /dev/null
 +++ b/examples/companion_radio/TagRadio.h
-@@ -0,0 +1,265 @@
+@@ -0,0 +1,309 @@
 +#pragma once
 +// Disc golf tag radio: shows the player's tag number, layout placements and the
 +// next event, received from the league's listener node as direct messages.
@@ -48,7 +48,7 @@ index 00000000..49696b7f
 +//
 +// Listener -> radio (DMs):  DG1;V=12;T=7;E=12-06 Tag night;R=Plaza L:3/11,Mooney:1/8
 +//                           DG CONFIRM 7 Joe     DG CODE 123456 ...    DG OK ... / DG ERR ... / DG NO ...
-+// Radio -> listener (DMs):  DG RANK (check-in)   DG HELLO (get a link code)   DG YES 7
++// Radio -> listener (DMs):  DG RANK (check-in)   DG HELLO (get a link code)   DG YES 7 / DG NO 7
 +
 +#ifdef TAG_RADIO
 +
@@ -75,6 +75,7 @@ index 00000000..49696b7f
 +  #define TAG_REPLY_WAIT_MS      120000UL          // no answer by then: advert again and ask once more
 +#endif
 +#define TAG_ADVERT_FRESH_MS      (10UL * 60UL * 1000UL)  // a button press re-adverts if older than this
++#define TAG_CLAIM_EXPIRE_MS      (24UL * 3600UL * 1000UL) // the league expires an unanswered claim after 24 h
 +#define TAG_MAX_PLACES 4
 +
 +struct TagState {
@@ -87,6 +88,8 @@ index 00000000..49696b7f
 +  bool confirm = false;              // someone claims our tag
 +  int confirm_tag = 0;
 +  char confirm_from[22] = "";
++  char answering = 0;                // 'Y' or 'N' while our answer to the claim is on its way
++  unsigned long confirm_ms = 0;      // when the claim prompt arrived
 +  char status[24] = "Hold button: refresh";
 +  unsigned long updated_ms = 0;
 +};
@@ -139,7 +142,16 @@ index 00000000..49696b7f
 +    }
 +    fresh.updated_ms = millis();
 +    strcpy(fresh.status, "Updated");
-+    _st = fresh;   // a numbers message clears any old code or claim prompt
++    // A numbers message clears any old code. A claim prompt stays unless our tag
++    // changed (then the claim was settled, or no longer applies).
++    if (_st.confirm && strcmp(_st.tag, fresh.tag) == 0) {
++      fresh.confirm = true;
++      fresh.confirm_tag = _st.confirm_tag;
++      strcpy(fresh.confirm_from, _st.confirm_from);
++      fresh.answering = _st.answering;
++      fresh.confirm_ms = _st.confirm_ms;
++    }
++    _st = fresh;
 +  }
 +
 +public:
@@ -161,6 +173,8 @@ index 00000000..49696b7f
 +      parseNumbers(text);
 +    } else if (strncmp(text, "DG CONFIRM ", 11) == 0) {
 +      _st.confirm = true;
++      _st.answering = 0;
++      _st.confirm_ms = millis();
 +      _st.confirm_tag = atoi(text + 11);
 +      const char* name = strchr(text + 11, ' ');
 +      copyField(_st.confirm_from, sizeof(_st.confirm_from), name ? name + 1 : "Someone", 21);
@@ -182,6 +196,10 @@ index 00000000..49696b7f
 +      // DG OK ... / DG ERR ... / DG NO ...: show the start of it
 +      copyField(_st.status, sizeof(_st.status), text + 3, strlen(text + 3));
 +      if (strncmp(text, "DG OK welcome", 13) == 0) _st.code[0] = 0;
++      if (_st.confirm && _st.answering) {  // the league answered our YES / NO
++        _st.confirm = false;
++        _st.answering = 0;
++      }
 +    }
 +    return true;
 +  }
@@ -192,6 +210,7 @@ index 00000000..49696b7f
 +    _st.event[0] = 0;
 +    _st.nplaces = 0;
 +    _st.confirm = false;
++    _st.answering = 0;
 +  }
 +
 +  ContactInfo* listenerContact() {
@@ -254,12 +273,28 @@ index 00000000..49696b7f
 +  // DG HELLO works for every radio: a linked one gets its numbers, a new one a code.
 +  const char* checkinText() { return _st.have_numbers ? "DG RANK" : "DG HELLO"; }
 +
++  // Answer a claim on our tag. The prompt stays (showing "Sending ...") until the
++  // league replies; no reply in time gets one advert-and-retry like other requests.
++  void answerClaim(bool yes) {
++    if (!_st.confirm || _st.answering) return;
++    char msg[20];
++    snprintf(msg, sizeof(msg), "DG %s %d", yes ? "YES" : "NO", _st.confirm_tag);
++    _queued[0] = 0;                      // the answer goes first; the reply brings fresh numbers
++    _retried = false;
++    ask(msg);
++    if (_awaiting[0]) {
++      _st.answering = yes ? 'Y' : 'N';
++      strcpy(_st.status, yes ? "Sending YES..." : "Sending NO...");
++    }
++  }
++
++  // Double click on the tag page while a claim is showing.
++  void rejectClaim() { answerClaim(false); }
++
 +  // Long press on the tag page.
 +  void buttonAction() {
 +    if (_st.confirm) {
-+      char msg[20];
-+      snprintf(msg, sizeof(msg), "DG YES %d", _st.confirm_tag);
-+      if (send(msg)) _st.confirm = false;
++      answerClaim(true);
 +      return;
 +    }
 +    if (_queued[0]) return;              // already waiting to ask
@@ -292,8 +327,17 @@ index 00000000..49696b7f
 +        strcpy(_st.status, "No reply, retrying");
 +      } else {
 +        _awaiting[0] = 0;
-+        strcpy(_st.status, "No reply: hold to retry");
++        if (_st.answering) {             // prompt stays up: the player can answer again
++          _st.answering = 0;
++          strcpy(_st.status, "No reply: try again");
++        } else {
++          strcpy(_st.status, "No reply: hold to retry");
++        }
 +      }
++    }
++    if (_st.confirm && !_st.answering && now - _st.confirm_ms > TAG_CLAIM_EXPIRE_MS) {
++      _st.confirm = false;               // unanswered for a day: the league has expired it
++      strcpy(_st.status, "Claim expired");
 +    }
 +    if (_booted && (long)(now - _next_checkin) >= 0) {
 +      _next_checkin = now + TAG_CHECKIN_EVERY_MS;
@@ -345,7 +389,7 @@ index 839d4958..b1d6584c 100644
    rtc_clock.tick();
    board.loop();
 diff --git a/examples/companion_radio/ui-new/UITask.cpp b/examples/companion_radio/ui-new/UITask.cpp
-index bc25de79..97b8b17c 100644
+index bc25de79..d6215376 100644
 --- a/examples/companion_radio/ui-new/UITask.cpp
 +++ b/examples/companion_radio/ui-new/UITask.cpp
 @@ -2,6 +2,10 @@
@@ -379,7 +423,7 @@ index bc25de79..97b8b17c 100644
    HomeScreen(UITask* task, mesh::RTCClock* rtc, SensorManager* sensors, NodePrefs* node_prefs)
       : _task(task), _rtc(rtc), _sensors(sensors), _node_prefs(node_prefs), _page(0),
         _shutdown_init(false), sensors_lpp(200) {  }
-@@ -328,6 +338,50 @@ public:
+@@ -328,6 +338,55 @@ public:
          display.drawTextCentered(display.width() / 2, 43, tmp);
          #endif
        }
@@ -391,12 +435,17 @@ index bc25de79..97b8b17c 100644
 +      if (t.confirm) {
 +        display.setTextSize(1);
 +        snprintf(tmp, sizeof(tmp), "%s claims", t.confirm_from);
-+        display.drawTextCentered(mid, 20, tmp);
++        display.drawTextCentered(mid, 18, tmp);
 +        display.setTextSize(2);
 +        snprintf(tmp, sizeof(tmp), "#%d", t.confirm_tag);
-+        display.drawTextCentered(mid, 32, tmp);
++        display.drawTextCentered(mid, 28, tmp);
 +        display.setTextSize(1);
-+        display.drawTextCentered(mid, 50, "Hold button = YES");
++        if (t.answering) {
++          display.drawTextCentered(mid, 50, t.answering == 'Y' ? "Sending YES..." : "Sending NO...");
++        } else {
++          display.drawTextCentered(mid, 46, "Hold = YES");
++          display.drawTextCentered(mid, 55, "Double click = NO");
++        }
 +      } else if (t.code[0]) {
 +        display.setTextSize(1);
 +        display.drawTextCentered(mid, 18, "Your code:");
@@ -430,7 +479,22 @@ index bc25de79..97b8b17c 100644
      } else if (_page == HomePage::RECENT) {
        the_mesh.getRecentlyHeard(recent, UI_RECENT_LIST_SIZE);
        display.setColor(UIColor::primary_txt);
-@@ -575,6 +629,13 @@ public:
+@@ -559,6 +618,14 @@ public:
+   }
+ 
+   bool handleInput(char c) override {
++#ifdef TAG_RADIO
++    // Double click (KEY_PREV) while a claim on our tag is showing = NO.
++    if (c == KEY_PREV && _page == HomePage::TAG && tag_radio.state().confirm) {
++      tag_radio.rejectClaim();
++      _task->showAlert(tag_radio.state().status, 1000);
++      return true;
++    }
++#endif
+     if (c == KEY_LEFT || c == KEY_PREV) {
+       _page = (_page + HomePage::Count - 1) % HomePage::Count;
+       return true;
+@@ -575,6 +642,13 @@ public:
  #endif
        return true;
      }
@@ -444,7 +508,7 @@ index bc25de79..97b8b17c 100644
      if (c == KEY_ENTER && _page == HomePage::BLUETOOTH) {
        if (_task->isBluetoothEnabled()) {  // toggle Bluetooth on/off
          _task->disableBluetooth();
-@@ -755,6 +816,9 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
+@@ -755,6 +829,9 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
  
    splash = new SplashScreen(this);
    home = new HomeScreen(this, &rtc_clock, sensors, node_prefs);
@@ -454,7 +518,7 @@ index bc25de79..97b8b17c 100644
    msg_preview = new MsgPreviewScreen(this, &rtc_clock);
    setCurrScreen(splash);
  }
-@@ -797,6 +861,19 @@ void UITask::onMessageRecv(mesh::Packet *pkt, const ContactInfo &from, uint8_t t
+@@ -797,6 +874,19 @@ void UITask::onMessageRecv(mesh::Packet *pkt, const ContactInfo &from, uint8_t t
    // we only want to show text messages on display, not cli data
    if (!(txt_type == TXT_TYPE_PLAIN || txt_type == TXT_TYPE_SIGNED_PLAIN)) return;
  
@@ -474,7 +538,7 @@ index bc25de79..97b8b17c 100644
    uint8_t path_len = pkt->isRouteFlood() ? pkt->path_len : 0xFF;
    ((MsgPreviewScreen *) msg_preview)->addPreview(path_len, from.name, text);
    setCurrScreen(msg_preview);
-@@ -922,6 +999,9 @@ bool UITask::isButtonPressed() const {
+@@ -922,6 +1012,9 @@ bool UITask::isButtonPressed() const {
  
  void UITask::loop() {
    char c = 0;

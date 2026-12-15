@@ -21,10 +21,12 @@ a **tag page**:
 - your place on each course layout this month (e.g. `Plaza L 3/11`)
 - the next league event
 - the 6-digit code for linking a new radio
-- challenge prompts: "Joe claims #7, hold button = YES"
+- challenge prompts: "Joe claims #7": hold the button for YES, double-click for NO
 
 Page 1 is the Bluetooth pairing PIN, page 2 is the tag page. Click the button to change page; hold
-it on the tag page to refresh (or to send `DG HELLO` on a radio that is not linked yet).
+it on the tag page to refresh (or to send `DG HELLO` on a radio that is not linked yet). While a
+challenge prompt is showing, hold = YES and double-click = NO; the prompt stays up ("Sending YES...")
+until the league answers.
 
 ## Supported radios
 
@@ -141,7 +143,7 @@ publishes a release with the ready-to-flash files attached.
 | `firmware/build.sh` | Clone, patch, build, and make the ready-to-flash files |
 | `firmware/merge_bin.py`, `firmware/boot_app0.bin` | Combine an ESP32 build into one file flashed at `0x0` |
 | `docs/` | Web flasher (GitHub Pages) and the binaries it serves |
-| `server/` | League side: tags, layouts, events, radio messaging and admin/public pages (Python) |
+| `server/` | League side: tags, layouts, events, radio messaging and admin/public pages (Python); tests: `python3 server/tests/run_tests.py` |
 | `PROTOCOL.md` | The radio message format |
 
 ## Credits

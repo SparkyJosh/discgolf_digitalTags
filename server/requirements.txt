@@ -1,0 +1,3 @@
+# Python packages the tag league code uses (Python 3.10 or newer).
+flask>=3.0
+meshcore==2.3.17

@@ -14,3 +14,15 @@ site theme) is not part of this repository, so treat this folder as a reference 
 `tag_radio.TagDesk` expects a [meshcore](https://pypi.org/project/meshcore/) `MeshCore` connection and
 a radio wrapper that serializes sends; `tags.initialize()` expects the league's score and account
 tables to exist already.
+
+## Running the tests
+
+```bash
+pip install -r server/requirements.txt
+python3 server/tests/run_tests.py
+```
+
+`run_tests.py` runs `test_tags.py` and `test_tag_radio.py` on temporary databases with a fake radio.
+In this repository it uses the small stand-ins in `tests/stubs/` for the league app's `accounts` and
+`mesh_adapter` modules; they are test-only, so don't deploy them. `test_tags_web.py` needs the whole
+league website, so it runs there instead. GitHub Actions runs these tests whenever `server/` changes.
